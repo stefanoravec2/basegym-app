@@ -10,15 +10,16 @@ import MojaStrava from './pages/MojaStrava'
 import ReviewSheet from './components/ReviewSheet'
 import { usePushNotifications } from './hooks/usePushNotifications'
 import { supabase } from './lib/supabase'
+import { isHolidaySeason, getHolidayState, getHolidayBanner, getSnowflakes } from './lib/holidays'
 import './index.css'
 
-const MEMBERSHIP_LABEL = { gold: 'Gold', silver: 'Silver', basic: 'Basic kurz', single: 'Jednorázový' }
+const MEMBERSHIP_LABEL = { gold: 'Gold', silver: 'Silver', basic: 'Basic kurz', single: 'JednorÃ¡zovÃ½' }
 
-const FEMALE_EMOJIS = ['🦄', '💄', '🐹', '🐒', '❤️', '🌺']
-const MALE_EMOJIS = ['🕵️‍♂️', '🏋🏻‍♂️', '🕺', '🥇', '🧸']
+const FEMALE_EMOJIS = ['ð¦', 'ð', 'ð¹', 'ð', 'â¤ï¸', 'ðº']
+const MALE_EMOJIS = ['ðµï¸ââï¸', 'ðð»ââï¸', 'ðº', 'ð¥', 'ð§¸']
 
-// Jednoduchý odhad podľa krstného mena (slovenské ženské mená takmer vždy
-// končia na "a"). Nie je to 100% presné, ale na zábavné emoji a jemné farby v hlavičke stačí.
+// JednoduchÃ½ odhad podÄ¾a krstnÃ©ho mena (slovenskÃ© Å¾enskÃ© menÃ¡ takmer vÅ¾dy
+// konÄia na "a"). Nie je to 100% presnÃ©, ale na zÃ¡bavnÃ© emoji a jemnÃ© farby v hlaviÄke staÄÃ­.
 function isFemale(fullName) {
   const first = (fullName || '').trim().split(' ')[0].toLowerCase()
   return first.endsWith('a')
@@ -36,12 +37,27 @@ function AppInner() {
   const [tab, setTab] = useState('calendar')
   const [membership, setMembership] = useState(null)
   const [showReview, setShowReview] = useState(false)
+  const [showResolution, setShowResolution] = useState(false)
+  const [resolution, setResolution] = useState('')
+  const [resolutionSaved, setResolutionSaved] = useState(false)
+  const [resolutionSaving, setResolutionSaving] = useState(false)
 
   const handleReviewMessage = useCallback(() => {
     setShowReview(true)
   }, [])
 
   usePushNotifications(user, handleReviewMessage)
+
+  // Holiday season â snowflakes + xmas class
+  const xmas = isHolidaySeason()
+  const holidayState = getHolidayState()
+  const banner = getHolidayBanner(holidayState)
+
+  useEffect(() => {
+    if (xmas) document.documentElement.classList.add('xmas-active')
+    else document.documentElement.classList.remove('xmas-active')
+    return () => document.documentElement.classList.remove('xmas-active')
+  }, [xmas])
 
   useEffect(() => {
     if (!user) { setMembership(null); return }
@@ -53,6 +69,34 @@ function AppInner() {
       .then(({ data }) => setMembership(data?.membership_type || null))
   }, [user])
 
+  // Load existing resolution
+  useEffect(() => {
+    if (!user || holidayState !== 'new-year') return
+    supabase.from('client_profiles').select('new_year_resolution')
+      .eq('firebase_uid', user.uid).maybeSingle()
+      .then(({ data }) => {
+        if (data?.new_year_resolution) {
+          setResolution(data.new_year_resolution)
+          setResolutionSaved(true)
+        } else {
+          // Show modal after 2s if no resolution yet
+          const t = setTimeout(() => setShowResolution(true), 2000)
+          return () => clearTimeout(t)
+        }
+      })
+  }, [user, holidayState])
+
+  async function saveResolution() {
+    if (!resolution.trim()) return
+    setResolutionSaving(true)
+    await supabase.from('client_profiles')
+      .update({ new_year_resolution: resolution.trim() })
+      .eq('firebase_uid', user.uid)
+    setResolutionSaving(false)
+    setResolutionSaved(true)
+    setShowResolution(false)
+  }
+
   const female = profile ? isFemale(profile.full_name) : false
   useEffect(() => {
     document.documentElement.setAttribute('data-gender', female ? 'f' : 'm')
@@ -62,7 +106,7 @@ function AppInner() {
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg)' }}>
       <div style={{ textAlign: 'center' }}>
         <img src="/logo.png" alt="BaseGym" style={{ width: '60px', height: '60px', margin: '0 auto 12px', display: 'block' }} />
-        <p style={{ color: 'var(--text-muted)', fontSize: '13px' }}>Načítavam...</p>
+        <p style={{ color: 'var(--text-muted)', fontSize: '13px' }}>NaÄÃ­tavam...</p>
       </div>
     </div>
   )
@@ -70,20 +114,20 @@ function AppInner() {
   if (!user) return <Auth />
 
   const tabs = [
-    { id: 'calendar', label: 'Rezervácie' },
-    { id: 'progres', label: 'Môj progres' },
+    { id: 'calendar', label: 'RezervÃ¡cie' },
+    { id: 'progres', label: 'MÃ´j progres' },
     { id: 'strava', label: 'Strava' },
-    { id: 'profile', label: 'Môj profil' },
-    { id: 'info', label: 'Informácie' },
+    { id: 'profile', label: 'MÃ´j profil' },
+    { id: 'info', label: 'InformÃ¡cie' },
   ]
-  if (isTrainer) tabs.push({ id: 'trainer', label: 'Tréner' })
+  if (isTrainer) tabs.push({ id: 'trainer', label: 'TrÃ©ner' })
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--page-bg)' }}>
       <div style={{ background: 'white', borderBottom: '1px solid var(--border)', position: 'sticky', top: 0, zIndex: 100 }}>
         <div style={{ maxWidth: '680px', margin: '0 auto', padding: '0 16px', display: 'flex', alignItems: 'center', height: '52px', gap: '9px' }}>
           <img src="/logo.png" alt="BaseGym BB" style={{ width: '30px', height: '30px', objectFit: 'contain', flexShrink: 0, borderRadius: '7px' }} />
-          <span className="display" style={{ fontSize: '17px', color: 'var(--name-color)', flex: 1 }}>BaseGym BB</span>
+          <span className="display" style={{ fontSize: '17px', color: 'var(--name-color)', flex: 1 }}>{xmas ? 'ð ' : ''}BaseGym BB</span>
           {profile && (
             <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text)' }}>{profile.nickname || profile.full_name?.split(' ')[0]}</span>
@@ -112,6 +156,13 @@ function AppInner() {
           </div>
         </div>
       </div>
+      {/* Holiday banner */}
+      {banner && (
+        <div className="holiday-banner" style={{ background: banner.bg, color: banner.color }}>
+          {banner.text}
+        </div>
+      )}
+
       <div style={{ maxWidth: '680px', margin: '0 auto', padding: '20px 20px 40px' }}>
         {tab === 'calendar' && <Calendar />}
         {tab === 'progres' && <MojProgres />}
@@ -121,7 +172,51 @@ function AppInner() {
         {tab === 'trainer' && isTrainer && <TrainerPanel />}
       </div>
 
-      {/* Review sheet — shown after training session */}
+      {/* Snowflakes */}
+      {xmas && getSnowflakes().map((f, i) => (
+        <div key={i} className="snowflake" style={{
+          left: f.left, fontSize: `${f.size}px`,
+          animationDuration: `${f.duration}s`,
+          animationDelay: `${f.delay}s`
+        }}>{f.char}</div>
+      ))}
+
+      {/* New Year resolution modal */}
+      {showResolution && (
+        <div className="resolution-overlay" onClick={e => e.target === e.currentTarget && setShowResolution(false)}>
+          <div className="resolution-modal">
+            <div style={{ textAlign: 'center', marginBottom: '20px' }}>
+              <div style={{ fontSize: '40px', marginBottom: '8px' }}>ð¯</div>
+              <h2 style={{ fontSize: '20px', fontWeight: '800', color: 'var(--green-dark)', marginBottom: '6px' }}>NovoroÄnÃ© predsavzatia 2027</h2>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Äo chceÅ¡ tento rok dosiahnuÅ¥? ZapÃ­Å¡ si svoje ciele a vrÃ¡time sa k nim!</p>
+            </div>
+            <textarea
+              value={resolution}
+              onChange={e => setResolution(e.target.value)}
+              placeholder="Napr. chodiÅ¥ 3Ã tÃ½Å¾denne, zhodiÅ¥ 5kg, spraviÅ¥ prvÃ½ pull-up..."
+              rows={4}
+              style={{
+                width: '100%', padding: '12px', borderRadius: '10px',
+                border: '1.5px solid var(--border-md)', fontFamily: 'Poppins, sans-serif',
+                fontSize: '14px', resize: 'vertical', outline: 'none'
+              }}
+            />
+            <div style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
+              <button onClick={() => setShowResolution(false)} style={{
+                flex: 1, padding: '11px', borderRadius: '10px', border: '1.5px solid var(--border-md)',
+                background: 'white', color: 'var(--text-muted)', fontWeight: '600', fontSize: '14px', cursor: 'pointer'
+              }}>NeskÃ´r</button>
+              <button onClick={saveResolution} disabled={resolutionSaving || !resolution.trim()} style={{
+                flex: 1, padding: '11px', borderRadius: '10px', border: 'none',
+                background: 'var(--green)', color: 'white', fontWeight: '600', fontSize: '14px',
+                cursor: resolutionSaving ? 'not-allowed' : 'pointer', opacity: resolutionSaving ? 0.7 : 1
+              }}>{resolutionSaving ? 'UkladÃ¡m...' : 'UloÅ¾iÅ¥ ðª'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Review sheet â shown after training session */}
       <ReviewSheet user={user} />
     </div>
   )
