@@ -20,7 +20,7 @@
   --blue-bg: #DBEAFE;
   --score-text: #BFE7C2;
 
-  /* Pohlavie â muÅ¾skÃ© predvolenÃ©, Å¾eny prepÃ­Å¡e JS cez data-gender="f" */
+  /* Pohlavie — mužské predvolené, ženy prepíše JS cez data-gender="f" */
   --grad-from: #2D6A4F;
   --grad-to: #163B1C;
   --menu-bg: #D8F3DC;
@@ -92,7 +92,7 @@ input, select, textarea, button { font-family: 'Poppins', sans-serif; font-size:
 .info-red { background: var(--red-bg); color: var(--red); }
 .info-amber { background: var(--amber-bg); color: var(--amber); }
 
-/* Scoreboard â the one recurring signature: capacity, credits and other numbers
+/* Scoreboard — the one recurring signature: capacity, credits and other numbers
    shown as small dark mono-digit chips, like a gym clock/counter display. */
 .scoreboard { background: var(--ink); color: var(--score-text); border-radius: var(--radius-sm); padding: 4px 10px; font-family: 'DM Mono', monospace; font-size: 12.5px; font-weight: 500; white-space: nowrap; display: inline-block; }
 .scoreboard.urgent { color: var(--score-text-urgent); }
@@ -133,7 +133,7 @@ input, select, textarea, button { font-family: 'Poppins', sans-serif; font-size:
 
 .month-card { border-radius: 16px; padding: 18px 20px; background: linear-gradient(160deg, var(--grad-from), var(--grad-to)); color: white; box-shadow: 0 8px 20px rgba(29,73,31,0.28); }
 
-/* âââââââ VianoÄnÃ¡ atmosfÃ©ra â Dec/Jan, aktivuje sa cez .xmas-active na <html> âââââââ */
+/* ═══════ Vianočná atmosféra — Dec/Jan, aktivuje sa cez .xmas-active na <html> ═══════ */
 .snowflake {
   position: fixed; top: -10px; color: white; font-size: 14px;
   opacity: 0; pointer-events: none; z-index: 9999;
