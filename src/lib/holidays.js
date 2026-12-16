@@ -1,5 +1,5 @@
-// BaseGym â vianoÄnÃ¡ / novoroÄnÃ¡ sezÃ³na
-// AktÃ­vne len Dec & Jan, vÅ¡etko sa automaticky zapÃ­na/vypÃ­na
+// BaseGym — vianočná / novoročná sezóna
+// Aktívne len Dec & Jan, všetko sa automaticky zapína/vypína
 
 export function isHolidaySeason() {
   const m = new Date().getMonth() // 0-based
@@ -23,25 +23,25 @@ export function getHolidayBanner(state) {
   switch (state) {
     case 'christmas-eve':
       return {
-        text: 'ð KrÃ¡sne a pokojnÃ© Vianoce praje BaseGym! Jedlo striedmo ð',
+        text: '🎄 Krásne a pokojné Vianoce praje BaseGym! Jedlo striedmo 😄',
         bg: 'linear-gradient(135deg, #1D491F, #2D6A4F)',
         color: '#D8F3DC'
       }
     case 'holidays':
       return {
-        text: 'â¨ PeknÃ© sviatky! â¨',
+        text: '✨ Pekné sviatky! ✨',
         bg: 'linear-gradient(135deg, #2D6A4F, #388E3C)',
         color: '#D8F3DC'
       }
     case 'new-year-eve':
       return {
-        text: 'ð Å Å¥astnÃ½ novÃ½ rok! Nech je 2027 plnÃ½ energie a pohybu! ð¥',
+        text: '🎆 Šťastný nový rok! Nech je 2027 plný energie a pohybu! 🥂',
         bg: 'linear-gradient(135deg, #B45309, #0E7490)',
         color: '#FEF3C7'
       }
     case 'new-year':
       return {
-        text: 'ð¯ NovÃ½ rok, novÃ© ciele! ZapÃ­Å¡ si svoje predsavzatia ðª',
+        text: '🎯 Nový rok, nové ciele! Zapíš si svoje predsavzatia 💪',
         bg: 'linear-gradient(135deg, #1D491F, #0E7490)',
         color: '#D8F3DC'
       }
@@ -50,13 +50,13 @@ export function getHolidayBanner(state) {
   }
 }
 
-// Snowflake positions â deterministic so they don't re-render
+// Snowflake positions — deterministic so they don't re-render
 const FLAKES = Array.from({ length: 12 }, (_, i) => ({
   left: `${(i * 8.3 + 2) % 100}%`,
   size: 10 + (i % 4) * 4,
   duration: 8 + (i % 5) * 3,
   delay: i * 1.2,
-  char: i % 3 === 0 ? 'â' : 'â'
+  char: i % 3 === 0 ? '❄' : '❅'
 }))
 
 export function getSnowflakes() {
