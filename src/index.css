@@ -20,7 +20,7 @@
   --blue-bg: #DBEAFE;
   --score-text: #BFE7C2;
 
-  /* Pohlavie — mužské predvolené, ženy prepíše JS cez data-gender="f" */
+  /* Pohlavie â muÅ¾skÃ© predvolenÃ©, Å¾eny prepÃ­Å¡e JS cez data-gender="f" */
   --grad-from: #2D6A4F;
   --grad-to: #163B1C;
   --menu-bg: #D8F3DC;
@@ -92,7 +92,7 @@ input, select, textarea, button { font-family: 'Poppins', sans-serif; font-size:
 .info-red { background: var(--red-bg); color: var(--red); }
 .info-amber { background: var(--amber-bg); color: var(--amber); }
 
-/* Scoreboard — the one recurring signature: capacity, credits and other numbers
+/* Scoreboard â the one recurring signature: capacity, credits and other numbers
    shown as small dark mono-digit chips, like a gym clock/counter display. */
 .scoreboard { background: var(--ink); color: var(--score-text); border-radius: var(--radius-sm); padding: 4px 10px; font-family: 'DM Mono', monospace; font-size: 12.5px; font-weight: 500; white-space: nowrap; display: inline-block; }
 .scoreboard.urgent { color: var(--score-text-urgent); }
@@ -132,3 +132,39 @@ input, select, textarea, button { font-family: 'Poppins', sans-serif; font-size:
 .streak-hero::after { content:''; position:absolute; right:-20px; bottom:-30px; width:130px; height:130px; border-radius:50%; background: radial-gradient(circle, rgba(255,255,255,0.12), transparent 70%); pointer-events: none; }
 
 .month-card { border-radius: 16px; padding: 18px 20px; background: linear-gradient(160deg, var(--grad-from), var(--grad-to)); color: white; box-shadow: 0 8px 20px rgba(29,73,31,0.28); }
+
+/* âââââââ VianoÄnÃ¡ atmosfÃ©ra â Dec/Jan, aktivuje sa cez .xmas-active na <html> âââââââ */
+.snowflake {
+  position: fixed; top: -10px; color: white; font-size: 14px;
+  opacity: 0; pointer-events: none; z-index: 9999;
+  animation: snowfall linear infinite;
+}
+html:not(.xmas-active) .snowflake { display: none; }
+
+@keyframes snowfall {
+  0%   { opacity: 0; transform: translateX(0) rotate(0deg); }
+  10%  { opacity: 0.08; }
+  90%  { opacity: 0.06; }
+  100% { opacity: 0; transform: translateX(40px) rotate(360deg); top: 100vh; }
+}
+
+/* Holiday banner */
+.holiday-banner {
+  text-align: center; padding: 10px 16px; font-size: 13px; font-weight: 600;
+  animation: bannerFadeIn 0.6s ease-out;
+}
+@keyframes bannerFadeIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* New Year resolution modal */
+.resolution-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+  animation: bannerFadeIn 0.3s ease-out;
+}
+.resolution-modal {
+  background: white; border-radius: 20px; padding: 28px 24px; width: 100%; max-width: 400px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
