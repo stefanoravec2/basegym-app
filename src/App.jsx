@@ -13,13 +13,13 @@ import { supabase } from './lib/supabase'
 import { isHolidaySeason, getHolidayState, getHolidayBanner, getSnowflakes } from './lib/holidays'
 import './index.css'
 
-const MEMBERSHIP_LABEL = { gold: 'Gold', silver: 'Silver', basic: 'Basic kurz', single: 'Jednorázový' }
+const MEMBERSHIP_LABEL = { gold: 'Gold', silver: 'Silver', basic: 'Basic kurz', single: 'Jednorazovy' }
 
-const FEMALE_EMOJIS = ['🦄', '💄', '🐹', '🐒', '❤️', '🌺']
-const MALE_EMOJIS = ['🕵️‍♂️', '🏋🏻‍♂️', '🕺', '🥇', '🧸']
+const FEMALE_EMOJIS = ['\u{1F984}', '\u{1F484}', '\u{1F439}', '\u{1F412}', '\u{2764}\u{FE0F}', '\u{1F33A}']
+const MALE_EMOJIS = ['\u{1F575}\u{FE0F}\u{200D}\u{2642}\u{FE0F}', '\u{1F3CB}\u{1F3FB}\u{200D}\u{2642}\u{FE0F}', '\u{1F57A}', '\u{1F947}', '\u{1F9F8}']
 
-// Jednoduchý odhad podľa krstného mena (slovenské ženské mená takmer vždy
-// končia na "a"). Nie je to 100% presné, ale na zábavné emoji a jemné farby v hlavičke stačí.
+// Jednoduchy odhad podla krstneho mena (slovenske zenske mena takmer vzdy
+// koncia na "a"). Nie je to 100% presne, ale na zabavne emoji a jemne farby v hlavicke staci.
 function isFemale(fullName) {
   const first = (fullName || '').trim().split(' ')[0].toLowerCase()
   return first.endsWith('a')
@@ -32,10 +32,25 @@ function pickAvatarEmoji(uid, fullName) {
   return list[hash % list.length]
 }
 
+function getInitials(name) {
+  if (!name) return '?'
+  const parts = name.trim().split(' ')
+  if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+  return parts[0][0].toUpperCase()
+}
+
+const MOTIVATIONAL_TEXTS = [
+  'Dnes je skvelý deň na tréning!',
+  'Každý tréning sa počíta \u{1F4AA}',
+  'Tvoje telo ti podakuje!',
+  'Konzistencia je kluc k uspechu!',
+]
+
 function AppInner() {
   const { user, profile, loading, isTrainer } = useAuth()
   const [tab, setTab] = useState('calendar')
   const [membership, setMembership] = useState(null)
+  const [membershipDetails, setMembershipDetails] = useState(null)
   const [showReview, setShowReview] = useState(false)
   const [showResolution, setShowResolution] = useState(false)
   const [resolution, setResolution] = useState('')
@@ -60,13 +75,16 @@ function AppInner() {
   }, [xmas])
 
   useEffect(() => {
-    if (!user) { setMembership(null); return }
+    if (!user) { setMembership(null); setMembershipDetails(null); return }
     const today = new Date().toISOString().split('T')[0]
-    supabase.from('credits').select('membership_type')
+    supabase.from('credits').select('membership_type, amount, expires_at')
       .eq('client_firebase_uid', user.uid).eq('is_active', true)
       .lte('starts_at', today).gte('expires_at', today)
       .order('expires_at').limit(1).maybeSingle()
-      .then(({ data }) => setMembership(data?.membership_type || null))
+      .then(({ data }) => {
+        setMembership(data?.membership_type || null)
+        setMembershipDetails(data || null)
+      })
   }, [user])
 
   // Load existing resolution
@@ -122,23 +140,32 @@ function AppInner() {
   ]
   if (isTrainer) tabs.push({ id: 'trainer', label: 'Tréner' })
 
+  const firstName = profile?.nickname || profile?.full_name?.split(' ')[0] || ''
+  const motivText = MOTIVATIONAL_TEXTS[new Date().getDate() % MOTIVATIONAL_TEXTS.length]
+
   return (
     <div style={{ minHeight: '100vh', background: 'var(--page-bg)' }}>
+      {/* ═══ New Header ═══ */}
       <div style={{ background: 'white', borderBottom: '1px solid var(--border)', position: 'sticky', top: 0, zIndex: 100 }}>
-        <div style={{ maxWidth: '680px', margin: '0 auto', padding: '0 16px', display: 'flex', alignItems: 'center', height: '52px', gap: '9px' }}>
-          <img src="/logo.png" alt="BaseGym BB" style={{ width: '30px', height: '30px', objectFit: 'contain', flexShrink: 0, borderRadius: '7px' }} />
-          <span className="display" style={{ fontSize: '17px', color: 'var(--name-color)', flex: 1 }}>{xmas ? '🎄 ' : ''}BaseGym BB</span>
-          {profile && (
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text)' }}>{profile.nickname || profile.full_name?.split(' ')[0]}</span>
-              {membership && (
-                <span style={{ background: 'var(--badge-bg)', color: 'var(--badge-text)', fontSize: '10.5px', fontWeight: '700', padding: '2px 8px', borderRadius: '999px' }}>
-                  {MEMBERSHIP_LABEL[membership] || membership}
-                </span>
-              )}
-            </span>
-          )}
+        <div style={{ maxWidth: '680px', margin: '0 auto', padding: '14px 20px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <img src="/logo.png" alt="BaseGym BB" style={{ width: '38px', height: '38px', objectFit: 'contain', borderRadius: '50%', background: 'var(--green-dark)', padding: '4px' }} />
+            <span className="display" style={{ fontSize: '17px', color: 'var(--name-color)' }}>{xmas ? '\u{1F384} ' : ''}BaseGym BB</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            {profile && (
+              <div style={{
+                width: '36px', height: '36px', borderRadius: '50%',
+                background: 'linear-gradient(135deg, var(--grad-from), var(--grad-to))',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: 'white', fontSize: '13px', fontWeight: '700', letterSpacing: '0.5px'
+              }}>
+                {getInitials(profile.full_name)}
+              </div>
+            )}
+          </div>
         </div>
+        {/* Pill tab navigation */}
         <div style={{ background: 'var(--menu-bg)', borderTop: '1px solid var(--border)', borderBottom: '2px solid var(--menu-accent)' }}>
           <div style={{ maxWidth: '680px', margin: '0 auto', padding: '6px 16px', display: 'flex', gap: '4px' }}>
             {tabs.map(t => (
@@ -156,10 +183,36 @@ function AppInner() {
           </div>
         </div>
       </div>
+
       {/* Holiday banner */}
       {banner && (
         <div className="holiday-banner" style={{ background: banner.bg, color: banner.color }}>
           {banner.text}
+        </div>
+      )}
+
+      {/* ═══ Greeting section ═══ */}
+      {tab === 'calendar' && profile && (
+        <div className="greeting-section" style={{ maxWidth: '680px', margin: '0 auto' }}>
+          <h2>Ahoj, {firstName}! \u{1F44B}</h2>
+          <p>{motivText}</p>
+        </div>
+      )}
+
+      {/* ═══ Membership card ═══ */}
+      {tab === 'calendar' && membershipDetails && (
+        <div className="membership-card" style={{ maxWidth: '648px', margin: '0 auto' }}>
+          <div className="mc-top">
+            <div>
+              <div className="mc-credits">{membershipDetails.amount}</div>
+              <div className="mc-credits-label">kreditov</div>
+            </div>
+            <div className="mc-active-badge">{'✓'} Aktívne</div>
+          </div>
+          <div className="mc-bottom">
+            <div className="mc-expiry">Platné do <strong>{new Date(membershipDetails.expires_at).toLocaleDateString('sk-SK')}</strong></div>
+            <button className="mc-manage-btn" onClick={() => setTab('profile')}>Spravovať permanentku</button>
+          </div>
         </div>
       )}
 
@@ -186,7 +239,7 @@ function AppInner() {
         <div className="resolution-overlay" onClick={e => e.target === e.currentTarget && setShowResolution(false)}>
           <div className="resolution-modal">
             <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-              <div style={{ fontSize: '40px', marginBottom: '8px' }}>🎯</div>
+              <div style={{ fontSize: '40px', marginBottom: '8px' }}>{'\u{1F3AF}'}</div>
               <h2 style={{ fontSize: '20px', fontWeight: '800', color: 'var(--green-dark)', marginBottom: '6px' }}>Novoročné predsavzatia 2027</h2>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Čo chceš tento rok dosiahnuť? Zapíš si svoje ciele a vrátime sa k nim!</p>
             </div>
@@ -210,7 +263,7 @@ function AppInner() {
                 flex: 1, padding: '11px', borderRadius: '10px', border: 'none',
                 background: 'var(--green)', color: 'white', fontWeight: '600', fontSize: '14px',
                 cursor: resolutionSaving ? 'not-allowed' : 'pointer', opacity: resolutionSaving ? 0.7 : 1
-              }}>{resolutionSaving ? 'Ukladám...' : 'Uložiť 💪'}</button>
+              }}>{resolutionSaving ? 'Ukladám...' : 'Uložiť \u{1F4AA}'}</button>
             </div>
           </div>
         </div>
