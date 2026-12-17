@@ -194,7 +194,7 @@ function AppInner() {
       {/* ═══ Greeting section ═══ */}
       {tab === 'calendar' && profile && (
         <div className="greeting-section" style={{ maxWidth: '680px', margin: '0 auto' }}>
-          <h2>Ahoj, {firstName}! \u{1F44B}</h2>
+          <h2>Ahoj, {firstName}! {'\u{1F44B}'}</h2>
           <p>{motivText}</p>
         </div>
       )}
