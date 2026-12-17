@@ -297,7 +297,7 @@ export default function Calendar() {
           <button onClick={() => setMotivationBanner(null)} aria-label="Zatvoriť" style={{ position: 'absolute', top: '12px', right: '14px', background: 'rgba(255,255,255,0.18)', border: 'none', color: 'white', width: '26px', height: '26px', borderRadius: '50%', cursor: 'pointer', fontSize: '15px', lineHeight: 1 }}>{'×'}</button>
           <div className="ring" style={{ width: '40px', height: '40px', fontSize: '19px', marginBottom: '8px' }}>{'\u{1F4AA}'}</div>
           <h3 className="display" style={{ fontSize: '17px' }}>Skvelý týždeň!</h3>
-          <p>Minulý týždeň si to poriadne odmakal. Poďme na to rovnako aj tento týždeň \u{1F4AA}</p>
+          <p>Minulý týždeň si to poriadne odmakal. Poďme na to rovnako aj tento týždeň {'\u{1F4AA}'}</p>
         </div>
       )}
       {motivationBanner === 'absence' && (
@@ -313,7 +313,7 @@ export default function Calendar() {
           <button onClick={() => setMotivationBanner(null)} aria-label="Zatvoriť" style={{ position: 'absolute', top: '12px', right: '14px', background: 'rgba(255,255,255,0.18)', border: 'none', color: 'white', width: '26px', height: '26px', borderRadius: '50%', cursor: 'pointer', fontSize: '15px', lineHeight: 1 }}>{'×'}</button>
           <div className="ring" style={{ width: '40px', height: '40px', fontSize: '19px', marginBottom: '8px' }}>{motivationBanner.icon}</div>
           <h3 className="display" style={{ fontSize: '17px' }}>Nový odznak!</h3>
-          <p>Získal/a si odznak "{motivationBanner.label}" \u{1F389}</p>
+          <p>Získal/a si odznak "{motivationBanner.label}" {'\u{1F389}'}</p>
         </div>
       )}
       {motivationBanner?.type === 'record' && (
