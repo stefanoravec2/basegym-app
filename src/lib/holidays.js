@@ -50,6 +50,22 @@ export function getHolidayBanner(state) {
   }
 }
 
+// Sviatočné štítky na tréningových kartách podľa dátumu
+export function getTrainingLabel(dateStr) {
+  const d = new Date(dateStr)
+  const m = d.getMonth() + 1
+  const day = d.getDate()
+
+  if (m === 12 && day === 23) return '🎄 Posledný tréning pred sviatkami'
+  if (m === 12 && day === 24) return '🎄 Štedrý deň tréning'
+  if (m === 12 && day === 26) return '🎄 Štefanský tréning'
+  if (m === 12 && day >= 27 && day <= 30) return '❄ Medzi sviatkami'
+  if (m === 12 && day === 31) return '🎆 Silvestrovský tréning'
+  if (m === 1 && day === 1) return '🎯 Novoročný tréning'
+  if (m === 1 && day >= 2 && day <= 6) return '💪 Prvý tréning v novom roku'
+  return null
+}
+
 // Snowflake positions — deterministic so they don't re-render
 const FLAKES = Array.from({ length: 12 }, (_, i) => ({
   left: `${(i * 8.3 + 2) % 100}%`,
