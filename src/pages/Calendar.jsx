@@ -1,9 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { getAttendedDates, computeStreak, computeBadges, currentWeekProgress } from '../lib/progress'
+import { isHolidaySeason, getTrainingLabel } from '../lib/holidays'
 
 const DAYS_SK = ['nedeľa','pondelok','utorok','streda','štvrtok','piatok','sobota']
+const WEEK_LABELS = ['PO','UT','ST','ŠT','PI','SO','NE']
+
+function getWeekDays() {
+  const now = new Date()
+  const dayOfWeek = now.getDay() // 0=Sun
+  const monday = new Date(now)
+  monday.setDate(now.getDate() - ((dayOfWeek + 6) % 7))
+  monday.setHours(0, 0, 0, 0)
+  const days = []
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday)
+    d.setDate(monday.getDate() + i)
+    days.push(d)
+  }
+  return days
+}
 
 export default function Calendar() {
   const { user, profile } = useAuth()
@@ -21,6 +38,7 @@ export default function Calendar() {
   const [actionMsg, setActionMsg] = useState({ text: '', type: 'green' })
   const [expanded, setExpanded] = useState(null)
   const [visibleDays, setVisibleDays] = useState(2)
+  const dayRefs = useRef({})
 
   useEffect(() => { if (user) loadData() }, [user])
 
@@ -53,7 +71,6 @@ export default function Calendar() {
       }
     }
 
-    // Nový odznak / osobný rekord — ukáže sa raz, keď sa dosiahnutá hodnota zvýši oproti naposledy zaznamenanej
     const attendedDates = getAttendedDates(reservations)
     const badges = computeBadges(attendedDates, profile?.created_at)
     const streakInfo = computeStreak(attendedDates, goalHistory)
@@ -167,10 +184,10 @@ export default function Calendar() {
     if (resErr && resErr.code !== '23505') { showMsg('Nepodarilo sa prihlásiť. Skús znova.', 'red'); return }
     await supabase.from('credit_logs').insert({
       client_firebase_uid: user.uid, client_id: profile?.id, change_amount: 0,
-      reason: `Žiadosť o 1 kredit na prihlásenie: ${training.title} (čaká na trénera)`,
+      reason: `žiadosť o 1 kredit na prihlásenie: ${training.title} (čaká na trénera)`,
       training_id: training.id
     })
-    showMsg('Prihlásený/á! Tréner ti čoskoro doplní kredity. 🎉')
+    showMsg('Prihlásený/á! Tréner ti čoskoro doplní kredity. \u{1F389}')
     loadData()
   }
 
@@ -192,7 +209,7 @@ export default function Calendar() {
         reason: `Rezervácia: ${training.title} (${new Date(training.starts_at).toLocaleDateString('sk-SK')})`,
         training_id: training.id
       })
-      showMsg('Rezervácia úspešná! 🎉'); loadData()
+      showMsg('Rezervácia úspešná! \u{1F389}'); loadData()
     } else {
       if (error.code === '23505') showMsg('Na tento tréning si už prihlásený/á.', 'red')
       else showMsg('Chyba. Skús znova.', 'red')
@@ -223,75 +240,86 @@ export default function Calendar() {
     return acc
   }, {})
 
-  const daysUntilExpiry = credits ? Math.ceil((new Date(credits.expires_at) - new Date()) / 86400000) : null
-  const expiryUrgent = credits && daysUntilExpiry <= 5
+  // Week selector data
+  const weekDays = getWeekDays()
+  const today = new Date()
+  const trainingDateKeys = new Set(trainings.map(t => new Date(t.starts_at).toDateString()))
+  const xmas = isHolidaySeason()
+
+  function scrollToDay(date) {
+    const key = date.toDateString()
+    const el = dayRefs.current[key]
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
 
   return (
     <div style={{ maxWidth: '680px', margin: '0 auto' }}>
-      {credits ? (
-        <div style={{
-          marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px',
-          background: expiryUrgent ? '#FEE2E2' : '#15171A', borderRadius: '14px', padding: '18px 20px',
-          border: expiryUrgent ? '2px solid #EF4444' : '2px solid transparent'
-        }}>
-          <div>
-            <div style={{ fontSize: '10px', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em', color: expiryUrgent ? '#991B1B' : '#9C9A92' }}>Zostáva</div>
-            <div style={{ fontFamily: 'DM Mono, monospace', fontSize: expiryUrgent ? '30px' : '28px', fontWeight: '700', color: expiryUrgent ? '#991B1B' : 'var(--score-text)' }}>{credits.amount}<span style={{ fontSize: '14px', fontWeight: '400', color: expiryUrgent ? '#B91C1C' : '#9C9A92', marginLeft: '6px' }}>kreditov</span></div>
-          </div>
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '10px', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em', color: expiryUrgent ? '#991B1B' : '#9C9A92' }}>Platné do</div>
-            <div style={{ fontFamily: 'DM Mono, monospace', fontSize: expiryUrgent ? '20px' : '16px', fontWeight: '700', color: expiryUrgent ? '#991B1B' : 'var(--score-text)' }}>{new Date(credits.expires_at).toLocaleDateString('sk-SK')}</div>
-            {expiryUrgent && <div style={{ fontSize: '13px', fontWeight: '700', color: '#EF4444', marginTop: '4px' }}>⚠ posledných {daysUntilExpiry} {daysUntilExpiry === 1 ? 'deň' : 'dní'}!</div>}
-          </div>
-        </div>
-      ) : lastCredit ? (
+      {/* Week selector */}
+      <div className="week-selector" style={{ marginBottom: '16px', borderRadius: '14px', background: 'white', padding: '10px 8px' }}>
+        {weekDays.map((wd, i) => {
+          const isActive = wd.toDateString() === today.toDateString()
+          const hasTraining = trainingDateKeys.has(wd.toDateString())
+          return (
+            <button key={i} className={`week-day${isActive ? ' active' : ''}`} onClick={() => scrollToDay(wd)}>
+              <span className="day-label">{WEEK_LABELS[i]}</span>
+              <span className="day-num">{wd.getDate()}</span>
+              <span className={`day-dot${hasTraining ? ' has-training' : ''}`}></span>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Show welcome/expired cards only when no active credits */}
+      {!credits && lastCredit ? (
         <div className="welcome-card amber">
-          <div className="ring">⏳</div>
+          <div className="ring">{'⌛'}</div>
           <h3 className="display">Permanentka vypršala</h3>
           <p>Tvoje kredity platili do {new Date(lastCredit.expires_at).toLocaleDateString('sk-SK')}. Obnov si permanentku u trénera a môžeš znova rezervovať.</p>
         </div>
-      ) : (
+      ) : !credits && !lastCredit ? (
         <div className="welcome-card">
-          <div className="ring">👋</div>
+          <div className="ring">{'\u{1F44B}'}</div>
           <h3 className="display">Vitaj v BaseGym!</h3>
           <p>Ešte nemáš aktívne kredity. Príď na recepciu alebo napíš trénerovi, nech ti aktivuje prvú permanentku.</p>
         </div>
-      )}
+      ) : null}
       {topupRequest && (
         <div className="welcome-card amber" style={{ marginTop: '-4px' }}>
-          <div className="ring">🔒</div>
+          <div className="ring">{'\u{1F512}'}</div>
           <h3 className="display" style={{ fontSize: '17px' }}>Čaká sa na trénera</h3>
           <p>Si prihlásený/á na tréning cez 1 kredit navyše. Tréner ti čoskoro doplní zvyšné kredity permanentky. Do vyriešenia sa nemôžeš prihlasovať na ďalšie tréningy.</p>
         </div>
       )}
       {motivationBanner === 'streak' && (
         <div className="welcome-card" style={{ padding: '16px 18px', marginTop: '-4px', position: 'relative' }}>
-          <button onClick={() => setMotivationBanner(null)} aria-label="Zavrieť" style={{ position: 'absolute', top: '12px', right: '14px', background: 'rgba(255,255,255,0.18)', border: 'none', color: 'white', width: '26px', height: '26px', borderRadius: '50%', cursor: 'pointer', fontSize: '15px', lineHeight: 1 }}>×</button>
-          <div className="ring" style={{ width: '40px', height: '40px', fontSize: '19px', marginBottom: '8px' }}>💪</div>
+          <button onClick={() => setMotivationBanner(null)} aria-label="Zatvoriť" style={{ position: 'absolute', top: '12px', right: '14px', background: 'rgba(255,255,255,0.18)', border: 'none', color: 'white', width: '26px', height: '26px', borderRadius: '50%', cursor: 'pointer', fontSize: '15px', lineHeight: 1 }}>{'×'}</button>
+          <div className="ring" style={{ width: '40px', height: '40px', fontSize: '19px', marginBottom: '8px' }}>{'\u{1F4AA}'}</div>
           <h3 className="display" style={{ fontSize: '17px' }}>Skvelý týždeň!</h3>
-          <p>Minulý týždeň si to poriadne odmakal. Poďme na to rovnako aj tento týždeň 💪</p>
+          <p>Minulý týždeň si to poriadne odmakal. Poďme na to rovnako aj tento týždeň {'\u{1F4AA}'}</p>
         </div>
       )}
       {motivationBanner === 'absence' && (
         <div className="welcome-card" style={{ padding: '16px 18px', marginTop: '-4px', position: 'relative' }}>
-          <button onClick={() => setMotivationBanner(null)} aria-label="Zavrieť" style={{ position: 'absolute', top: '12px', right: '14px', background: 'rgba(255,255,255,0.18)', border: 'none', color: 'white', width: '26px', height: '26px', borderRadius: '50%', cursor: 'pointer', fontSize: '15px', lineHeight: 1 }}>×</button>
-          <div className="ring" style={{ width: '40px', height: '40px', fontSize: '19px', marginBottom: '8px' }}>👀</div>
+          <button onClick={() => setMotivationBanner(null)} aria-label="Zatvoriť" style={{ position: 'absolute', top: '12px', right: '14px', background: 'rgba(255,255,255,0.18)', border: 'none', color: 'white', width: '26px', height: '26px', borderRadius: '50%', cursor: 'pointer', fontSize: '15px', lineHeight: 1 }}>{'×'}</button>
+          <div className="ring" style={{ width: '40px', height: '40px', fontSize: '19px', marginBottom: '8px' }}>{'\u{1F440}'}</div>
           <h3 className="display" style={{ fontSize: '17px' }}>Chýbaš nám!</h3>
           <p>Už je to chvíľka, čo sme ťa v gyme nevideli.</p>
         </div>
       )}
       {motivationBanner?.type === 'badge' && (
         <div className="welcome-card" style={{ padding: '16px 18px', marginTop: '-4px', position: 'relative' }}>
-          <button onClick={() => setMotivationBanner(null)} aria-label="Zavrieť" style={{ position: 'absolute', top: '12px', right: '14px', background: 'rgba(255,255,255,0.18)', border: 'none', color: 'white', width: '26px', height: '26px', borderRadius: '50%', cursor: 'pointer', fontSize: '15px', lineHeight: 1 }}>×</button>
+          <button onClick={() => setMotivationBanner(null)} aria-label="Zatvoriť" style={{ position: 'absolute', top: '12px', right: '14px', background: 'rgba(255,255,255,0.18)', border: 'none', color: 'white', width: '26px', height: '26px', borderRadius: '50%', cursor: 'pointer', fontSize: '15px', lineHeight: 1 }}>{'×'}</button>
           <div className="ring" style={{ width: '40px', height: '40px', fontSize: '19px', marginBottom: '8px' }}>{motivationBanner.icon}</div>
           <h3 className="display" style={{ fontSize: '17px' }}>Nový odznak!</h3>
-          <p>Získal/a si odznak "{motivationBanner.label}" 🎉</p>
+          <p>Získal/a si odznak "{motivationBanner.label}" {'\u{1F389}'}</p>
         </div>
       )}
       {motivationBanner?.type === 'record' && (
         <div className="welcome-card" style={{ padding: '16px 18px', marginTop: '-4px', position: 'relative' }}>
-          <button onClick={() => setMotivationBanner(null)} aria-label="Zavrieť" style={{ position: 'absolute', top: '12px', right: '14px', background: 'rgba(255,255,255,0.18)', border: 'none', color: 'white', width: '26px', height: '26px', borderRadius: '50%', cursor: 'pointer', fontSize: '15px', lineHeight: 1 }}>×</button>
-          <div className="ring" style={{ width: '40px', height: '40px', fontSize: '19px', marginBottom: '8px' }}>🏆</div>
+          <button onClick={() => setMotivationBanner(null)} aria-label="Zatvoriť" style={{ position: 'absolute', top: '12px', right: '14px', background: 'rgba(255,255,255,0.18)', border: 'none', color: 'white', width: '26px', height: '26px', borderRadius: '50%', cursor: 'pointer', fontSize: '15px', lineHeight: 1 }}>{'×'}</button>
+          <div className="ring" style={{ width: '40px', height: '40px', fontSize: '19px', marginBottom: '8px' }}>{'\u{1F3C6}'}</div>
           <h3 className="display" style={{ fontSize: '17px' }}>Nový osobný rekord!</h3>
           <p>{motivationBanner.weeks}-týždňová séria — tvoj doterajší najlepší výkon!</p>
         </div>
@@ -326,7 +354,7 @@ export default function Calendar() {
                       </div>
                       <div style={{ fontFamily: 'DM Mono, monospace', fontSize: '14px', fontWeight: '700' }}>{formatTime(t.starts_at)}</div>
                       <div style={{ fontSize: '12.5px', color: 'var(--text-muted)', flex: 1 }}>{t.title}</div>
-                      <span style={{ fontSize: '11px', color: 'var(--green-dark)', fontWeight: '600' }}>✓</span>
+                      <span style={{ fontSize: '11px', color: 'var(--green-dark)', fontWeight: '600' }}>{'✓'}</span>
                     </div>
                   )
                 })}
@@ -338,7 +366,7 @@ export default function Calendar() {
             const isToday = day.toDateString() === new Date().toDateString()
             const isTomorrow = day.toDateString() === new Date(Date.now() + 86400000).toDateString()
             return (
-              <div key={dateStr} style={{ marginBottom: '28px' }}>
+              <div key={dateStr} ref={el => { dayRefs.current[dateStr] = el }} style={{ marginBottom: '28px' }}>
                 <div style={{ textAlign: 'center', marginBottom: '14px' }}>
                   <div className="display" style={{ fontSize: '30px', color: 'var(--text)', lineHeight: 1.1 }}>{day.getDate()}. {day.getMonth() + 1}. {day.getFullYear()}</div>
                   <div style={{ fontSize: '14px', color: isToday ? 'var(--green)' : 'var(--text-muted)', marginTop: '2px', fontWeight: isToday ? '600' : '400' }}>{isToday ? 'Dnes' : isTomorrow ? 'Zajtra' : DAYS_SK[day.getDay()]}</div>
@@ -356,7 +384,7 @@ export default function Calendar() {
                           padding: '15px 18px', fontSize: '15px', fontWeight: '700', cursor: 'pointer',
                           boxShadow: '0 4px 12px rgba(56,142,60,0.28)'
                         }}>
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>🏋 Tréning dňa</span>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>{'\u{1F3CB}'} Tréning dňa</span>
                           <span style={{ fontSize: '12px', opacity: 0.9 }}>{isPlanOpen ? '▲' : '▼'}</span>
                         </button>
                         {isPlanOpen && (
@@ -383,6 +411,8 @@ export default function Calendar() {
                     const registrationClosed = is1840 && msUntilStart < 60 * 60 * 1000 && msUntilStart > 0 && activeCount < 2
                     const lowAttendance = is1840 && !past && activeCount < 2
                     const isExp = expanded === t.id
+                    const capacityPct = Math.min(100, Math.round((activeCount / t.capacity) * 100))
+                    const holidayLabel = xmas ? getTrainingLabel(t.starts_at) : null
                     return (
                       <div key={t.id} style={{
                         borderRadius: '14px', overflow: 'hidden',
@@ -393,7 +423,8 @@ export default function Calendar() {
                         boxShadow: reserved ? 'none' : '0 2px 8px rgba(0,0,0,0.06)',
                       }}>
                         <div style={{ padding: '16px 20px' }}>
-                          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+                          {holidayLabel && <div className="holiday-label">{holidayLabel}</div>}
+                          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginTop: holidayLabel ? '8px' : '0' }}>
                             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px', flex: 1 }}>
                               <div style={{ minWidth: '90px' }}>
                                 <span style={{ fontSize: '22px', fontWeight: '700' }}>{formatTime(t.starts_at)}</span>
@@ -405,18 +436,23 @@ export default function Calendar() {
                                 {trainerNames[t.claimed_by_trainer_id] && (
                                   <span className="trainer-chip" style={{ marginBottom: '4px' }}>{trainerNames[t.claimed_by_trainer_id]}</span>
                                 )}
-                                {reserved && <span className="badge" style={{ background: 'var(--green)', color: 'white', marginTop: '4px', marginLeft: trainerNames[t.claimed_by_trainer_id] ? '6px' : '0' }}>✓ Prihlásený/á</span>}
+                                {reserved && <span className="badge" style={{ background: 'var(--green)', color: 'white', marginTop: '4px', marginLeft: trainerNames[t.claimed_by_trainer_id] ? '6px' : '0' }}>{'✓'} Prihlásený/á</span>}
                               </div>
                             </div>
-                            <span className={`scoreboard ${full ? 'urgent' : ''}`}>{activeCount}/{t.capacity}</span>
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--border)', flexWrap: 'wrap', gap: '10px' }}>
-                            <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
-                              <span className="badge badge-amber" style={{ display: 'none' }}>{t.credits_cost || 1} kredit</span>
-                              <button onClick={() => setExpanded(isExp ? null : t.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px', color: 'var(--text-muted)', textDecoration: 'underline' }}>
-                                prihlásení {isExp ? '▲' : '▼'}
-                              </button>
+                          {/* Capacity bar */}
+                          <div className="capacity-row" style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--border)' }}>
+                            <div className="capacity-info">
+                              <span className="capacity-text">{activeCount}/{t.capacity}</span>
+                              <div className="capacity-bar">
+                                <div className={`capacity-bar-fill${full ? ' full' : ''}`} style={{ width: `${capacityPct}%` }}></div>
+                              </div>
                             </div>
+                            <button className="capacity-toggle" onClick={() => setExpanded(isExp ? null : t.id)}>
+                              Kto je prihlásený {isExp ? '▲' : '▼'}
+                            </button>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', marginTop: '10px', flexWrap: 'wrap', gap: '10px' }}>
                             {reserved ? (
                               <div style={{ textAlign: 'right' }}>
                                 <button onClick={() => cancel(t)} className="btn btn-red" style={{ padding: '8px 18px', fontSize: '13px', fontWeight: '600' }}>Odhlásiť</button>
@@ -424,11 +460,11 @@ export default function Calendar() {
                               </div>
                             ) : !past && (
                               topupRequest ? (
-                                <span style={{ fontSize: '11.5px', color: '#8A8A82', fontWeight: '600', background: '#F1EEE4', padding: '6px 12px', borderRadius: '20px' }}>🔒 Čaká sa na trénera</span>
+                                <span style={{ fontSize: '11.5px', color: '#8A8A82', fontWeight: '600', background: '#F1EEE4', padding: '6px 12px', borderRadius: '20px' }}>{'\u{1F512}'} Čaká sa na trénera</span>
                               ) : registrationClosed ? (
                                 <span style={{ fontSize: '12px', color: 'var(--text-hint)', fontWeight: '500' }}>Prihlasovanie uzavreté</span>
                               ) : full ? (
-                                <button disabled style={{ background: '#F2F2EF', border: '1px solid var(--border-md)', color: 'var(--text-hint)', padding: '8px 18px', borderRadius: '10px', fontSize: '13px', cursor: 'default' }}>Plmé</button>
+                                <button disabled style={{ background: '#F2F2EF', border: '1px solid var(--border-md)', color: 'var(--text-hint)', padding: '8px 18px', borderRadius: '10px', fontSize: '13px', cursor: 'default' }}>Plné</button>
                               ) : (!credits || credits.amount < (t.credits_cost || 1)) ? (
                                 <button onClick={() => requestTopup(t)} className="btn btn-green" style={{ padding: '8px 18px', fontSize: '13px', fontWeight: '600' }}>Chcem 1 kredit na prihlásenie</button>
                               ) : (
@@ -438,7 +474,7 @@ export default function Calendar() {
                           </div>
                           {lowAttendance && !reserved && (
                             <div style={{ fontSize: '11px', color: '#B45309', background: '#FEF3C7', padding: '6px 12px', borderRadius: '8px', marginTop: '8px' }}>
-                              ⚠ Menej ako 2 prihlásení — tréning môže byť zrušený
+                              {'⚠'} Menej ako 2 prihlásení — tréning môže byť zrušený
                             </div>
                           )}
                           {isExp && (
