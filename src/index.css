@@ -92,8 +92,7 @@ input, select, textarea, button { font-family: 'Poppins', sans-serif; font-size:
 .info-red { background: var(--red-bg); color: var(--red); }
 .info-amber { background: var(--amber-bg); color: var(--amber); }
 
-/* Scoreboard — the one recurring signature: capacity, credits and other numbers
-   shown as small dark mono-digit chips, like a gym clock/counter display. */
+/* Scoreboard */
 .scoreboard { background: var(--ink); color: var(--score-text); border-radius: var(--radius-sm); padding: 4px 10px; font-family: 'DM Mono', monospace; font-size: 12.5px; font-weight: 500; white-space: nowrap; display: inline-block; }
 .scoreboard.urgent { color: var(--score-text-urgent); }
 .scoreboard-panel { background: var(--ink); border-radius: var(--radius); padding: 16px; }
@@ -107,7 +106,7 @@ input, select, textarea, button { font-family: 'Poppins', sans-serif; font-size:
 .trainer-chip { display: inline-flex; align-items: center; gap: 5px; background: var(--green-bg); color: var(--green-dark); border-radius: var(--radius-full); padding: 3px 9px 3px 5px; font-size: 11.5px; font-weight: 500; }
 .trainer-chip .emoji { width: 16px; height: 16px; background: var(--surface); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; }
 
-/* Welcome / renewal card shown when a client has no active credits */
+/* Welcome / renewal card */
 .welcome-card {
   position: relative; overflow: hidden;
   background: linear-gradient(160deg, var(--grad-from), var(--grad-to));
@@ -133,7 +132,7 @@ input, select, textarea, button { font-family: 'Poppins', sans-serif; font-size:
 
 .month-card { border-radius: 16px; padding: 18px 20px; background: linear-gradient(160deg, var(--grad-from), var(--grad-to)); color: white; box-shadow: 0 8px 20px rgba(29,73,31,0.28); }
 
-/* ═══════ Vianočná atmosféra — Dec/Jan, aktivuje sa cez .xmas-active na <html> ═══════ */
+/* Vianocna atmosfera */
 .snowflake {
   position: fixed; top: -10px; color: white; font-size: 14px;
   opacity: 0; pointer-events: none; z-index: 9999;
@@ -143,8 +142,8 @@ html:not(.xmas-active) .snowflake { display: none; }
 
 @keyframes snowfall {
   0%   { opacity: 0; transform: translateX(0) rotate(0deg); }
-  10%  { opacity: 0.08; }
-  90%  { opacity: 0.06; }
+  10%  { opacity: 0.22; }
+  90%  { opacity: 0.18; }
   100% { opacity: 0; transform: translateX(40px) rotate(360deg); top: 100vh; }
 }
 
@@ -168,3 +167,58 @@ html:not(.xmas-active) .snowflake { display: none; }
   background: white; border-radius: 20px; padding: 28px 24px; width: 100%; max-width: 400px;
   box-shadow: 0 20px 60px rgba(0,0,0,0.3);
 }
+
+/* Redesign — Greeting, Membership card, Week selector, Capacity bar, Holiday labels */
+
+/* Greeting section */
+.greeting-section { padding: 16px 20px 12px; background: white; }
+.greeting-section h2 { font-size: 22px; font-weight: 800; color: var(--text); margin-bottom: 2px; }
+.greeting-section p { font-size: 13px; color: var(--text-muted); }
+
+/* Membership card */
+.membership-card {
+  position: relative; overflow: hidden;
+  margin: 0 16px 16px; border-radius: 18px; padding: 22px;
+  background: linear-gradient(155deg, var(--grad-from), var(--grad-to));
+  color: white; box-shadow: 0 10px 30px rgba(29,73,31,0.3);
+}
+.membership-card::after {
+  content: ''; position: absolute; right: -30px; top: -30px; width: 140px; height: 140px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,0.08), transparent 70%); pointer-events: none;
+}
+.membership-card .mc-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.membership-card .mc-credits { font-family: 'DM Mono', monospace; font-size: 36px; font-weight: 700; }
+.membership-card .mc-credits-label { font-size: 13px; opacity: 0.85; }
+.membership-card .mc-active-badge { display: inline-flex; align-items: center; gap: 4px; background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.membership-card .mc-bottom { display: flex; align-items: center; justify-content: space-between; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.15); }
+.membership-card .mc-expiry { font-size: 12px; opacity: 0.8; }
+.membership-card .mc-expiry strong { font-weight: 700; opacity: 1; }
+.membership-card .mc-manage-btn { background: rgba(255,255,255,0.2); border: none; color: white; padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.membership-card .mc-manage-btn:hover { background: rgba(255,255,255,0.3); }
+
+/* Week selector */
+.week-selector { display: flex; padding: 8px 16px 12px; gap: 0; background: white; }
+.week-day {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px 4px; border-radius: 12px; cursor: pointer; border: none; background: none;
+  font-family: 'Poppins', sans-serif; transition: all 0.15s;
+}
+.week-day .day-label { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; }
+.week-day .day-num { font-size: 16px; font-weight: 700; color: var(--text); width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+.week-day .day-dot { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
+.week-day .day-dot.has-training { background: var(--green); }
+.week-day.active .day-num { background: var(--green); color: white; }
+.week-day.active .day-label { color: var(--green-dark); }
+
+/* Capacity bar */
+.capacity-row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+.capacity-info { display: flex; align-items: center; gap: 8px; flex: 1; }
+.capacity-text { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+.capacity-bar { flex: 1; max-width: 120px; height: 5px; background: #e8e8e8; border-radius: 3px; overflow: hidden; }
+.capacity-bar-fill { height: 100%; background: var(--green); border-radius: 3px; transition: width 0.3s; }
+.capacity-bar-fill.full { background: var(--red); }
+.capacity-toggle { font-size: 12px; color: var(--green-dark); font-weight: 600; background: none; border: none; cursor: pointer; padding: 4px 8px; }
+.capacity-toggle:hover { text-decoration: underline; }
+
+/* Holiday labels on training cards */
+.holiday-label { display: inline-block; background: rgba(56,142,60,0.08); color: var(--green-dark); padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 600; margin-top: 6px; }
